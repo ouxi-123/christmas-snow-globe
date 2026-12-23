@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta id="gift-data" content="file:gift.txt" />
+  <link rel="icon" href="data:," />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas — 3D 冰雪圣诞水晶球</title>
+  <style>
+    /*__ALLURA_LICENSE__*/
+    @font-face {
+      font-family: Allura;
+      src: url("data:font/woff2;base64,__ALLURA_WOFF2__") format("woff2");
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #040914;
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Songti SC", Georgia, serif;
+      color: #eef7ff;
+    }
+    #webgl-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+      cursor: grab;
+    }
+    #webgl-canvas:active { cursor: grabbing; }
+    #webgl-canvas.pointer { cursor: pointer; }
+    #webgl-canvas.pan-mode { cursor: move; }
+
+    .top-bar {
+      position: fixed; top: 18px; left: 24px; right: 24px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 20;
+    }
+    .brand-title {
+      max-width: 100%; overflow-wrap: anywhere;
+      padding: 8px 16px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(16, 40, 74, 0.42), rgba(32, 72, 118, 0.28));
+      border: 1px solid rgba(208, 238, 255, 0.42);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 8px 28px rgba(8, 24, 52, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.40);
+      letter-spacing: 0.06em;
+    }
+    .brand-title h1 {
+      font-size: 19px; font-weight: 600;
+      background: linear-gradient(90deg, #ffffff 0%, #cceeff 55%, #ffffff 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      font-family: Georgia, "Times New Roman", serif;
+      text-shadow: 0 0 18px rgba(170, 225, 255, 0.35);
+    }
+    .brand-title p {
+      font-size: 12px; color: rgba(226, 245, 255, 0.88); margin-top: 3px;
+      letter-spacing: 0.08em;
+    }
+
+    .quest-pill {
+      pointer-events: none;
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 9px 18px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(20, 52, 92, 0.56), rgba(45, 102, 158, 0.34));
+      border: 1px solid rgba(210, 242, 255, 0.52);
+      backdrop-filter: blur(18px);
+      font-size: 13px; color: #f0f9ff; font-family: inherit; cursor: pointer;
+      box-shadow: 0 8px 28px rgba(6, 22, 48, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.48);
+      transition: all 0.45s ease;
+      opacity: 0; transform: translateY(-8px);
+    }
+    .quest-pill.visible { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .quest-pill.unlocked {
+      border-color: rgba(168, 232, 255, 0.92);
+      background: linear-gradient(135deg, rgba(28, 86, 148, 0.72), rgba(82, 168, 230, 0.45));
+      box-shadow: 0 0 28px rgba(130, 215, 255, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    }
+    .quest-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #a8e8ff; box-shadow: 0 0 12px #8ce0ff;
+    }
+
+    .dock {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(16, 44, 80, 0.58), rgba(42, 92, 142, 0.36));
+      border: 1px solid rgba(210, 242, 255, 0.48);
+      backdrop-filter: blur(20px);
+      box-shadow: 0 12px 38px rgba(5, 18, 42, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.46);
+      z-index: 20;
+    }
+    .dock button {
+      background: rgba(220, 244, 255, 0.08);
+      border: 1px solid rgba(200, 236, 255, 0.20);
+      color: rgba(238, 250, 255, 0.95);
+      padding: 7px 13px; border-radius: 999px;
+      font-size: 12.5px; cursor: pointer; font-family: inherit;
+      transition: all 0.25s ease;
+      display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap;
+      text-shadow: 0 1px 4px rgba(8, 28, 60, 0.55);
+    }
+    .dock button:hover:not(:disabled) {
+      background: rgba(185, 232, 255, 0.26);
+      border-color: rgba(215, 245, 255, 0.68);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(150, 220, 255, 0.38);
+      transform: translateY(-1px);
+    }
+    .dock button.active {
+      background: linear-gradient(135deg, rgba(132, 212, 255, 0.38), rgba(196, 238, 255, 0.24));
+      border-color: rgba(212, 244, 255, 0.82);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(128, 214, 255, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+    .dock button:disabled { opacity: 0.38; cursor: not-allowed; }
+    .dock .sep { width: 1px; height: 18px; background: rgba(205, 238, 255, 0.30); }
+
+    .switch-hint {
+      position: fixed; top: 88px; left: 50%; transform: translateX(-50%);
+      padding: 10px 22px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(20, 56, 98, 0.68), rgba(56, 118, 178, 0.46));
+      border: 1px solid rgba(215, 244, 255, 0.65);
+      backdrop-filter: blur(16px);
+      font-size: 13.5px; color: #f2faff; letter-spacing: 0.06em;
+      box-shadow: 0 10px 32px rgba(8, 28, 62, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      pointer-events: none; z-index: 20;
+      animation: floatPulse 2.8s ease-in-out infinite;
+      transition: opacity 0.6s ease;
+    }
+    .switch-hint.hidden { opacity: 0; }
+    .brand-title, .dock { transition: background-color .65s ease; }
+    body:not(.powered) :is(.brand-title, .dock, .switch-hint) {
+      background-color: rgba(16,38,68,.54);
+      box-shadow: 0 8px 22px #1d355329, inset 0 1px #ffffff42;
+    }
+    body:not(.powered) .dock button:disabled { opacity: .56; }
+    @keyframes floatPulse {
+      0%, 100% { transform: translate(-50%, 0); }
+      50% { transform: translate(-50%, -5px); }
+    }
+
+    .hover-tip {
+      position: fixed; pointer-events: none; z-index: 30;
+      padding: 6px 14px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(16, 46, 84, 0.78), rgba(44, 102, 158, 0.62));
+      border: 1px solid rgba(212, 242, 255, 0.62);
+      font-size: 12px; color: #f0faff; white-space: nowrap;
+      opacity: 0; transition: opacity 0.18s ease;
+      transform: translate(-50%, -145%);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 6px 20px rgba(6, 22, 48, 0.42);
+    }
+    .hover-tip.show { opacity: 1; }
+
+    .gift-toast {
+      position: fixed; bottom: 88px; left: 50%; transform: translate(-50%, 16px);
+      max-width: 520px; width: calc(100% - 40px);
+      padding: 16px 22px; border-radius: 20px;
+      background: linear-gradient(145deg, rgba(16, 46, 84, 0.78), rgba(36, 86, 138, 0.62));
+      border: 1px solid rgba(208, 240, 255, 0.56);
+      backdrop-filter: blur(20px);
+      box-shadow: 0 18px 48px rgba(5, 20, 48, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.46);
+      text-align: center; z-index: 25;
+      opacity: 0; pointer-events: none;
+      transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .gift-toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .gift-toast .sub { font-size: 11px; letter-spacing: 0.16em; color: #9ce0ff; text-transform: uppercase; }
+    .gift-toast h3 { font-size: 18px; font-weight: 600; color: #ffffff; margin: 5px 0 8px; text-shadow: 0 0 14px rgba(155, 222, 255, 0.40); }
+    .gift-toast p { font-size: 13.8px; line-height: 1.7; color: rgba(235, 248, 255, 0.94); }
+
+    .letter-backdrop {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(6, 18, 36, 0.72);
+      backdrop-filter: blur(14px);
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.55s ease;
+    }
+    .letter-backdrop.open { opacity: 1; pointer-events: auto; }
+    .letter-backdrop:not(.open) { visibility: hidden; }
+
+    .envelope-stage { text-align: center; cursor: pointer; transition: transform 0.35s ease, opacity 0.45s ease; }
+    .envelope-stage:hover { transform: scale(1.03); }
+    .envelope-card {
+      width: 340px; height: 224px; position: relative; margin: 0 auto 18px;
+      background: linear-gradient(145deg, #fbfdff, #e4f1fb);
+      border-radius: 14px;
+      box-shadow: 0 24px 64px rgba(4, 18, 42, 0.62), inset 0 0 0 2px rgba(145, 205, 245, 0.55);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #1f3c62; isolation: isolate; overflow: hidden; padding-top: 28px;
+    }
+    .envelope-card::before, .envelope-card::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+    .envelope-card::before {
+      background:
+        linear-gradient(35deg, transparent 49.7%, #90acce85 50%, transparent 50.4%),
+        linear-gradient(-35deg, transparent 49.7%, #90acce85 50%, transparent 50.4%),
+        linear-gradient(180deg, #d1e1f2, #f7fbff 85%);
+    }
+    .envelope-card::after {
+      clip-path: polygon(0 0, 100% 0, 100% 3%, 50% 57%, 0 3%);
+      background: linear-gradient(#fcfcff, #e1effb 52%, #b5cce4 56%);
+    }
+    .wax-seal::before {
+      content: ""; position: absolute; inset: 6px; border-radius: 50%;
+      border: 1px solid #ffc788ad; box-shadow: inset 0 2px 6px #6b0f2580;
+    }
+    .wax-seal {
+      position: relative; width: 58px; height: 58px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 32%, #e63c48, #9c1424 75%, #660a14);
+      box-shadow: 0 6px 18px rgba(95, 10, 18, 0.45), inset 0 2px 4px rgba(255, 210, 210, 0.45);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff0d8; font-size: 22px; margin-bottom: 12px;
+      border: 2px solid rgba(255, 224, 180, 0.42);
+    }
+    .envelope-card .to {
+      font-family: Georgia, "Songti SC", "Microsoft YaHei", serif; font-style: italic;
+      font-size: clamp(16px,4.8vw,20px); color: #1b3a60; width: 90%; overflow-wrap: anywhere;
+    }
+    .envelope-hint { font-size: 13px; color: #c8ecff; letter-spacing: 0.14em; }
+
+    .letter-paper {
+      display: none; position: relative; isolation: isolate;
+      width: min(100%, 640px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+      padding: min(11vw, 70px) 0 min(12vw, 76px); border-radius: 7px;
+      background: radial-gradient(ellipse at 43% 32%, #fffdf7 10%, #fcf7eb 72%, #f6efdf);
+      box-shadow: 0 27px 84px #031226a6, inset 0 0 0 1px #fffdf5;
+      overflow: hidden;
+      animation: unfoldPaper .68s cubic-bezier(.22, 1, .36, 1);
+    }
+    .letter-paper::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+      opacity: .072; mix-blend-mode: multiply;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='174' height='174'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.81' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23555041' filter='url(%23n)' d='M0 0H174V174H0Z'/%3E%3C/svg%3E");
+    }
+    .letter-paper::after {
+      content: ""; position: absolute; inset: clamp(10px, 2vw, 16px);
+      border: 1px solid #b791526b; border-radius: 3px; pointer-events: none; z-index: -1;
+    }
+    .letter-paper.shown { display: flex; flex-direction: column; }
+    @keyframes unfoldPaper {
+      from { opacity: 0; transform: translateY(24px) scale(0.95); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .letter-body {
+      font: 400 clamp(22px, 7.02vw, 44px)/1.32 Allura, "Segoe Script", "Apple Chancery", "Songti SC", "PingFang SC", cursive, serif;
+      text-align: center; color: #1b3750; font-synthesis: none;
+      width: 88%; margin-inline: auto; transform: rotate(-1.2deg);
+      padding: .1em .28em; overflow-y: auto; overflow-wrap: anywhere;
+      overscroll-behavior: contain; touch-action: pan-y;
+      scrollbar-width: thin; scrollbar-color: #bda77966 transparent;
+      -webkit-user-select: text; user-select: text;
+    }
+    .letter-body span { display: block; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+    .letter-body .line:empty { height: .68em; }
+    .letter-body:not(.long) .line { text-wrap: balance; }
+    .letter-body .address { font-size: 1.24em; line-height: 1.15; margin-bottom: .32em; }
+    .letter-body .address.cjk, .letter-body .line.cjk { font-family: "Songti SC", "STSong", "SimSun", "PingFang SC", "Microsoft YaHei", serif; font-size: .72em; font-weight: 500; letter-spacing: .04em; line-height: 1.66; }
+    .letter-body .address.cjk { font-size: 0.92em; }
+    .letter-body.long { font-size: clamp(24px,6vw,32px); line-height: 1.45; text-align: start; transform: none; }
+    .letter-body.long .line.cjk { font-size: clamp(16px,4.6vw,21px); line-height: 1.85; }
+    .letter-body.long .address { margin-bottom: .6em; }
+    .letter-sprig { position: absolute; top: 2%; left: 1.5%; width: 22%; pointer-events: none; z-index: -1; overflow: visible; }
+    .letter-sprig.tail { inset: auto 1.5% 2% auto; transform: rotate(180deg); }
+    .letter-flourish { display: block; width: 2.85em; height: auto; margin: .39em auto 0; }
+    .letter-close {
+      position: absolute; right: clamp(12px, 2.4vw, 19px); top: clamp(12px, 2.4vw, 19px);
+      display: grid; place-items: center; width: 44px; height: 44px;
+      color: #536676; background: transparent; border: none; border-radius: 50%; cursor: pointer;
+    }
+    .letter-close:hover, .letter-close:focus-visible { color: #873541; background: #ac824414; }
+    .letter-close:focus-visible { outline: 2px solid #946e3f; outline-offset: -5px; }
+
+    @media (max-width: 900px) {
+      .top-bar { top: 10px; left: 12px; right: 12px; }
+      .brand-title { padding: 7px 12px; }
+      .brand-title h1 { font-size: 16px; }
+      .brand-title p { display: none; }
+      .switch-hint { top: 62px; width: max-content; max-width: 94vw; font-size: 12px; text-align: center; }
+      .dock { width: max-content; max-width: 96vw; border-radius: 20px; bottom: 10px; flex-wrap: wrap; justify-content: center; padding: 6px; gap: 4px; }
+      .dock button { padding: 7px 9px; font-size: 12px; }
+      .dock .sep { display: none; }
+      .gift-toast { bottom: 105px; padding: 12px 15px; }
+      .envelope-card { max-width: 84vw; }
+    }
+    @media (max-width: 570px) {
+      .top-bar { align-items: center; flex-direction: column; gap: 6px; }
+      .brand-title { text-align: center; }
+      .dock { width: min(96vw, 396px); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .dock button { grid-column: span 2; justify-content: center; padding: 8px 1px; font-size: clamp(11px, 3.2vw, 13px); }
+      #btn-switch, #btn-dive { grid-column: span 3; }
+      .quest-pill { font-size: 12px; padding: 7px 14px; }
+      .letter-backdrop { padding: 16px; }
+      .letter-paper { padding: max(58px,15vw) 0 13vw; }
+      .letter-body { font-size: clamp(22px, 8.65vw, 39px); line-height: 1.31; }
+      .letter-body:not(.long) .line.cjk { font-size: .62em; }
+    }
+    @media (max-height: 535px) {
+      .letter-backdrop { padding: 12px; }
+      .letter-paper { padding: 48px 0 7dvh; width: min(100%, 135dvh); }
+      .letter-body { font-size: min(8.5dvh, 6.7vw); }
+      .letter-sprig { width: 17%; }
+      .gift-toast { bottom: 70px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .letter-paper { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="webgl-canvas"></canvas>
+
+  <div class="top-bar">
+    <div class="brand-title">
+      <h1 id="brand-heading">Merry Christmas</h1>
+      <p id="subtitle-status">拨动黄铜开关，点亮圣诞树，让水晶球慢慢转起来。</p>
+    </div>
+    <button class="quest-pill" id="quest-pill" disabled>
+      <span class="quest-dot"></span><span id="quest-text" aria-live="polite"></span>
+    </button>
+  </div>
+
+  <div class="switch-hint" id="switch-hint">❄️ 点击底座右侧的黄铜开关，点亮树上的灯带</div>
+  <div class="hover-tip" id="hover-tip"></div>
+
+  <div class="gift-toast" id="gift-toast" role="status">
+    <div class="sub" id="gt-sub"></div>
+    <h3 id="gt-title"></h3>
+    <p id="gt-note"></p>
+  </div>
+
+  <div class="dock">
+    <button id="btn-switch" class="active">❄️ 拨动开关</button>
+    <div class="sep"></div>
+    <button id="btn-dive" disabled>🔮 钻进水晶球</button>
+    <button id="btn-panmode" disabled>✋ 自由平移</button>
+    <button id="btn-spin" aria-pressed="false" disabled>开始旋转</button>
+    <button id="btn-audio" disabled>🎵 音乐开</button>
+  </div>
+
+  <div class="letter-backdrop" id="letter-backdrop" role="dialog" aria-modal="true" aria-label="圣诞来信" inert>
+    <div class="envelope-stage" id="envelope-stage">
+      <div class="envelope-card" role="button" tabindex="0" aria-label="轻触火漆印展开信笺">
+        <div class="wax-seal">❤</div>
+        <div class="to" id="envelope-to">To: Dear Friend</div>
+        <div id="envelope-sub" style="font-size:12px;margin-top:8px;opacity:0.68;">2026 · 12 · 25 · 来自冰雪圣诞信箱</div>
+      </div>
+      <div class="envelope-hint">轻触火漆印，展开圣诞祝福 ✉️</div>
+    </div>
+
+    <div class="letter-paper" id="letter-paper">
+      <svg class="letter-sprig" viewBox="0 0 140 98" aria-hidden="true">
+        <g id="winter-sprig">
+          <g stroke-linecap="round" fill="none">
+            <path stroke="#ab8449" stroke-width="1.55" d="M17 83 Q21 35 33 26 Q57 15 112 18 M25 45 Q32 30 60 22 M31 27 Q21 20 16 14"/>
+            <g stroke="#315d4e" stroke-width="2.5">
+              <path d="M21 68 12 51 M22 60 15 41 M26 48 21 28 M27 44 40 35 M23 57 38 45 M21 67 32 57 M18 76 24 70 M18 78 13 69"/>
+              <path d="M36 25 48 12 M47 21 61 9 M61 20 75 9 M75 18 91 11 M88 18 101 13 M98 18 111 22 M79 17 92 26 M63 19 78 29 M52 21 66 30 M43 23 53 30"/>
+            </g>
+            <path stroke="#63836c" stroke-width="1.9" d="M20 72 9 59 M21 63 32 44 M22 54 12 33 M26 47 27 29 M23 59 36 54 M43 21 54 9 M51 20 72 10 M62 19 84 11 M70 18 88 30 M85 17 101 24 M96 18 111 14 M105 18 118 18"/>
+          </g>
+          <g fill="#a6363c" stroke="#fff0cc" stroke-width=".8">
+            <circle cx="32" cy="26" r="6.1"/><circle cx="43" cy="31" r="5.6"/>
+            <circle cx="33.5" cy="37.5" r="6.4" fill="#c94742"/>
+          </g>
+          <g fill="#ffcfaf">
+            <circle cx="30" cy="24" r="1.5"/><circle cx="41" cy="29" r="1.3"/><circle cx="31" cy="35" r="1.6"/>
+          </g>
+          <path fill="#b99350" d="M55 38q.8 7 6 8-5.2 1-6 8-1-7-6-8 5-1 6-8M38 65q1 4 4 5-3 1-4 5-1-4-4-5 3-1 4-5M100 30q.6 4 4 5-3.4.7-4 5-.7-4.3-4-5 3.3-1 4-5"/>
+        </g>
+      </svg>
+      <svg class="letter-sprig tail" viewBox="0 0 140 98" aria-hidden="true"><use href="#winter-sprig"/></svg>
+      <p class="letter-body" id="letter-message" lang="en">
+        <span class="address" id="letter-address">Dear Friend,</span>
+        <svg class="letter-flourish" viewBox="0 0 126 21" aria-hidden="true" fill="none" stroke="#b48a48" stroke-linecap="round">
+          <path d="M3 12Q32 9 51 11M75 11Q98 9 123 12"/>
+          <path d="M63 1V20M55 6l16 9M55 15l16-9M60 3l3 3 3-3M60 18l3-3 3 3M55 9l4-.5-1-4M71 9l-4-.5 1-4M55 12l4 .5-1 4M71 12l-4 .5 1 4" stroke-width="1.3"/>
+        </svg>
+      </p>
+      <button class="letter-close" type="button" id="letter-close" aria-label="收好信笺，回到冰雪圣诞夜" title="收好信笺">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M4 4 16 16 M16 4 4 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!--__APP_BUNDLE__-->
+</body>
+</html>

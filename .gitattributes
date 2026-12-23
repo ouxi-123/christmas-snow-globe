@@ -1,0 +1,7 @@
+* text=auto eol=lf
+# Keep the Windows launcher in CRLF even when downloaded as a source ZIP.
+*.cmd -text whitespace=cr-at-eol
+*.command text eol=lf
+*.mp3 binary
+*.woff2 binary
+*.jpg binary

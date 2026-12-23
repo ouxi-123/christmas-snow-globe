@@ -1,0 +1,21 @@
+{
+  "name": "christmas-snow-globe",
+  "version": "1.0.0",
+  "description": "Interactive 3D Christmas Snow Globe built with Three.js and WebGL 2.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "keywords": [
+    "threejs",
+    "webgl",
+    "christmas",
+    "snow-globe",
+    "3d"
+  ],
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}
